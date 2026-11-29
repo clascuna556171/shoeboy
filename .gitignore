@@ -30,6 +30,9 @@ Thumbs.db
 *.md
 !README.md
 !docs/*.md
+*.docx
+fullpapersumamry.md
+fullpapersummary.md
 
 
 # Local SQLite databases
