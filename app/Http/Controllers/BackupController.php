@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\BackupService;
+use App\Services\RestoreLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -10,7 +11,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BackupController extends Controller
 {
-    public function __construct(protected BackupService $backups) {}
+    public function __construct(
+        protected BackupService $backups,
+        protected RestoreLog $restoreLog,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -39,6 +43,7 @@ class BackupController extends Controller
             'isFileBased' => $this->backups->isFileBased(),
             'search' => $search,
             'sort' => $sort,
+            'restoreLog' => $this->restoreLog->all(),
         ]);
     }
 
@@ -85,19 +90,14 @@ class BackupController extends Controller
         $path = $this->backups->find($file);
         abort_unless($path, 404);
 
-        $name = basename($path);
-
-        if (! $this->backups->isFileBased() && ! $this->backups->looksLikePostgresDump($path)) {
-            return back()->with('error', 'That file is not a PostgreSQL dump this app can replay.');
+        // Refuse before touching anything, with a reason the owner can act on.
+        if ($reason = $this->backups->restorePreflight($path)) {
+            return back()->with('error', $reason);
         }
 
-        if (! $this->backups->restore($path, $name)) {
-            return back()->with('error', $this->backups->isFileBased()
-                ? 'That backup could not be restored — it is not a valid SQLite database.'
-                : 'The restore failed and the database was left unchanged. Check storage/logs/laravel.log for the psql output.');
-        }
+        $result = $this->backups->restore($path, basename($path));
 
-        return back()->with('success', 'Database restored from '.$name.'. You may need to sign in again.');
+        return back()->with($result->ok ? 'success' : 'error', $result->message);
     }
 
     /** Import an uploaded .sqlite file and restore it (works on an empty install too). */
@@ -120,11 +120,9 @@ class BackupController extends Controller
             return back()->with('error', 'That file is not a PostgreSQL dump. Upload the .sql file created by Create backup.');
         }
 
-        if (! $this->backups->import($file)) {
-            return back()->with('error', 'The import failed and the database was left unchanged.');
-        }
+        $result = $this->backups->import($file);
 
-        return back()->with('success', 'Backup imported — the database has been restored.');
+        return back()->with($result->ok ? 'success' : 'error', $result->message);
     }
 
     public function destroy(string $file): RedirectResponse

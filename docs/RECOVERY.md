@@ -28,7 +28,19 @@ Both hold **everything**: customers, orders, payments, expenses, users (with pas
 
 You can also upload a file: **Restore a backup → Import backup**. On PostgreSQL that accepts a `.sql` dump; on SQLite a `.sqlite` file.
 
+**Before anything is touched, the app checks** that the file exists, matches the expected format, that `psql` is available (on PostgreSQL), and that no other restore is running. If one of those fails you get a sentence explaining which, and nothing is changed.
+
+**Restore history** is kept under *Data Backup & Recovery*, in a file rather than the database — because replacing the database also replaces the audit log that would otherwise record the restore itself. Each attempt shows the file, result, duration and the row counts afterwards.
+
 **Why everyone is signed out:** sessions are stored in the database, so replacing the database replaces the session table.
+
+### If a restore is interrupted
+
+If the process dies mid-restore (a redeploy, a crash), the database transaction is aborted by the dropped connection, so the data is safe. The app may be left in maintenance mode; that marker goes stale after **15 minutes** and is cleared automatically on the next request. To clear it immediately:
+
+```powershell
+php artisan up
+```
 
 ---
 

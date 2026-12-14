@@ -75,6 +75,35 @@
         </form>
     </div>
 
+    {{-- Restore history — kept in a file because a restore replaces the database --}}
+    @if(!empty($restoreLog))
+    <div class="app-card p-5 lg:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-base text-[#1D1D1F] dark:text-white">Restore history</h2>
+            <span class="text-[11px] text-neutral-500">Stored outside the database</span>
+        </div>
+        <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            A restore replaces the audit log too, so attempts are recorded here instead.
+        </p>
+
+        <div class="mt-4 space-y-2">
+            @foreach($restoreLog as $entry)
+            <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="badge {{ !empty($entry['ok']) ? 'badge-fulfilled' : 'badge-cancelled' }}">{{ !empty($entry['ok']) ? 'Restored' : 'Failed' }}</span>
+                    <span class="font-mono text-xs text-neutral-800 dark:text-neutral-200">{{ $entry['file'] ?? 'unknown file' }}</span>
+                    <span class="text-[11px] text-neutral-500">{{ \Illuminate\Support\Carbon::parse($entry['at'])->diffForHumans() }}</span>
+                    @if(!empty($entry['duration_ms']))
+                    <span class="text-[11px] text-neutral-400">{{ number_format(((int) $entry['duration_ms']) / 1000, 2) }}s</span>
+                    @endif
+                </div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{{ $entry['message'] ?? '' }}</p>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
     {{-- Stored backups --}}
     <section data-tour="list">
         <div class="mb-4">

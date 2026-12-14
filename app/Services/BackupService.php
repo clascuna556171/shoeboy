@@ -290,7 +290,7 @@ class BackupService
      * SQLite swaps the database file. PostgreSQL replays the SQL dump inside a
      * single transaction, so a failed restore changes nothing.
      */
-    public function restore(string $sourcePath, string $auditName): bool
+    public function restore(string $sourcePath, string $auditName): RestoreResult
     {
         return $this->isFileBased()
             ? $this->restoreFile($sourcePath, $auditName)
@@ -298,13 +298,44 @@ class BackupService
     }
 
     /**
+     * Everything a restore needs, checked before it touches anything.
+     * Returns null when the restore can start, or a sentence for the user.
+     */
+    public function restorePreflight(string $sourcePath): ?string
+    {
+        if (! File::exists($sourcePath)) {
+            return 'That backup file is no longer on this server. Create a new snapshot or download one.';
+        }
+
+        if (app(RestoreGuard::class)->isRunning()) {
+            return 'Another restore is already running. Wait for it to finish.';
+        }
+
+        if ($this->isFileBased()) {
+            return $this->isValidSqlite($sourcePath) ? null : 'That file is not a valid SQLite database.';
+        }
+
+        if ($this->driver() !== 'pgsql') {
+            return 'In-app restore is not available for this database driver.';
+        }
+
+        if (! $this->binaryAvailable('psql')) {
+            return 'The psql client is not installed in this runtime, so a dump cannot be replayed.';
+        }
+
+        return $this->looksLikePostgresDump($sourcePath) ? null : 'That file is not a PostgreSQL dump.';
+    }
+
+    /**
      * SQLite: validate the file, disconnect so the handle is free, replace it
      * atomically, and roll back to the pre-restore snapshot if that fails.
      */
-    protected function restoreFile(string $sourcePath, string $auditName): bool
+    protected function restoreFile(string $sourcePath, string $auditName): RestoreResult
     {
+        $startedAt = microtime(true);
+
         if (! $this->isValidSqlite($sourcePath)) {
-            return false;
+            return $this->recordFailure($auditName, 'That file is not a valid SQLite database.', $startedAt);
         }
 
         $database = $this->databasePath();
@@ -335,14 +366,20 @@ class BackupService
 
             DB::reconnect($connection);
 
-            return false;
+            Log::error('SQLite restore failed.', ['file' => $auditName, 'error' => $e->getMessage()]);
+
+            return $this->recordFailure(
+                $auditName,
+                'The database file could not be replaced. The previous data was put back.',
+                $startedAt
+            );
         }
 
         DB::reconnect($connection);
 
         AuditService::log('system_backup_restored', null, ['file' => $auditName]);
 
-        return true;
+        return $this->recordSuccess($auditName, $startedAt);
     }
 
     /**
@@ -353,38 +390,41 @@ class BackupService
      * into maintenance mode for the duration, because the schema disappears and
      * reappears while requests are still arriving.
      */
-    protected function restoreDump(string $sourcePath, string $auditName): bool
+    protected function restoreDump(string $sourcePath, string $auditName): RestoreResult
     {
-        if ($this->driver() !== 'pgsql' || ! $this->looksLikePostgresDump($sourcePath)) {
-            return false;
-        }
+        $startedAt = microtime(true);
 
-        if (! $this->binaryAvailable('psql')) {
-            Log::error('Database restore skipped: psql is not available in the runtime.');
+        $blocked = $this->restorePreflight($sourcePath);
 
-            return false;
+        if ($blocked !== null) {
+            return $this->recordFailure($auditName, $blocked, $startedAt);
         }
 
         $url = $this->connectionUrl();
 
         if (! $url) {
-            return false;
+            return $this->recordFailure($auditName, 'The database connection is not configured.', $startedAt);
         }
 
-        $lock = Cache::lock('shoeboy:database-restore', 900);
+        $lock = Cache::store('file')->lock('shoeboy:database-restore', 900);
 
         if (! $lock->get()) {
-            Log::warning('Database restore skipped: another restore is already running.');
-
-            return false;
+            return $this->recordFailure($auditName, 'Another restore is already running.', $startedAt);
         }
 
         $connection = (string) config('database.default');
+        $guard = app(RestoreGuard::class);
+
+        // The replay outlives the default PHP time limit and may outlive the
+        // browser that started it; the database work must still finish.
+        @set_time_limit(0);
+        ignore_user_abort(true);
 
         try {
             // Safety net: keep a dump of what we are about to replace.
             $this->create('pre-restore');
 
+            $guard->markStart();
             $this->enterMaintenance();
 
             $result = Process::timeout(900)
@@ -406,7 +446,11 @@ class BackupService
                 ]);
 
                 // --single-transaction rolled everything back already.
-                return false;
+                return $this->recordFailure(
+                    $auditName,
+                    'The restore failed and the database was left unchanged. The reason was written to the log.',
+                    $startedAt
+                );
             }
 
             // The dump carries its own migrations table; catch up to the code.
@@ -414,16 +458,23 @@ class BackupService
 
             AuditService::log('system_backup_restored', null, ['file' => $auditName]);
 
-            return true;
+            return $this->recordSuccess($auditName, $startedAt);
         } catch (\Throwable $e) {
             Log::error('Database restore threw an exception.', [
                 'file' => $auditName,
                 'exception' => $e->getMessage(),
             ]);
 
-            return false;
+            return $this->recordFailure(
+                $auditName,
+                'The restore could not be completed: '.$e->getMessage(),
+                $startedAt
+            );
         } finally {
+            // Leave maintenance before clearing the marker: if the process dies
+            // in between, a stale marker is what gets recovered on the next boot.
             $this->leaveMaintenance();
+            $guard->markEnd();
             $lock->release();
         }
     }
@@ -436,6 +487,83 @@ class BackupService
         $this->flushSessions();
 
         DB::purge($connection);
+    }
+
+    /** Row counts for the tables worth reporting after a restore. */
+    protected function tableCounts(): array
+    {
+        $counts = [];
+
+        foreach (['users', 'items', 'orders', 'batches'] as $table) {
+            try {
+                $counts[$table] = DB::table($table)->count();
+            } catch (\Throwable) {
+                // An older dump may not have this table; report what exists.
+            }
+        }
+
+        return $counts;
+    }
+
+    /** "28 items, 7 orders, 2 users" — for the message the owner reads. */
+    protected function describeCounts(array $counts): string
+    {
+        $parts = [];
+
+        foreach (['items', 'orders', 'users'] as $table) {
+            if (isset($counts[$table])) {
+                $parts[] = $counts[$table].' '.$table;
+            }
+        }
+
+        return $parts === [] ? 'no data' : implode(', ', $parts);
+    }
+
+    protected function elapsedMs(float $startedAt): int
+    {
+        return (int) round((microtime(true) - $startedAt) * 1000);
+    }
+
+    protected function recordSuccess(string $file, float $startedAt): RestoreResult
+    {
+        $counts = $this->tableCounts();
+        $duration = $this->elapsedMs($startedAt);
+
+        $message = sprintf(
+            'Database restored from %s in %.1fs (%s). Everyone has been signed out.',
+            $file,
+            $duration / 1000,
+            $this->describeCounts($counts)
+        );
+
+        $this->restoreLog()->record([
+            'file' => $file,
+            'driver' => $this->driver(),
+            'ok' => true,
+            'message' => $message,
+            'duration_ms' => $duration,
+            'counts' => $counts,
+        ]);
+
+        return RestoreResult::success($message, ['counts' => $counts, 'duration_ms' => $duration]);
+    }
+
+    protected function recordFailure(string $file, string $message, float $startedAt): RestoreResult
+    {
+        $this->restoreLog()->record([
+            'file' => $file,
+            'driver' => $this->driver(),
+            'ok' => false,
+            'message' => $message,
+            'duration_ms' => $this->elapsedMs($startedAt),
+        ]);
+
+        return RestoreResult::failure($message);
+    }
+
+    protected function restoreLog(): RestoreLog
+    {
+        return app(RestoreLog::class);
     }
 
     /** Whether a file is a PostgreSQL plain-text dump we are willing to replay. */
@@ -549,12 +677,10 @@ class BackupService
         }
     }
 
-    /** Validate and restore an uploaded .sqlite file. */
-    public function import(UploadedFile $file): bool
+    /** Validate and restore an uploaded backup file. */
+    public function import(UploadedFile $file): RestoreResult
     {
-        $path = $file->getRealPath();
-
-        return $this->restore($path, $file->getClientOriginalName());
+        return $this->restore($file->getRealPath(), $file->getClientOriginalName());
     }
 
     /** Keep only the most recent backups (and trashed backups). */

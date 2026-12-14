@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Services\BackupService;
+use App\Services\RestoreGuard;
+use App\Services\RestoreLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -19,6 +21,10 @@ class BackupRestoreTest extends TestCase
         foreach ($this->created as $path) {
             File::delete($path);
         }
+
+        app(RestoreLog::class)->clear();
+        File::delete(app(RestoreGuard::class)->markerPath());
+        File::delete(app(RestoreGuard::class)->maintenancePath());
 
         parent::tearDown();
     }
@@ -45,7 +51,7 @@ class BackupRestoreTest extends TestCase
 
         Process::fake(fn () => Process::result(''));
 
-        $this->assertTrue($this->postgresService()->restore($dump, basename($dump)));
+        $this->assertTrue($this->postgresService()->restore($dump, basename($dump))->ok);
 
         Process::assertRan(function ($process) {
             $command = implode(' ', (array) $process->command);
@@ -86,7 +92,7 @@ class BackupRestoreTest extends TestCase
                 : Process::result('');
         });
 
-        $this->assertFalse($this->postgresService()->restore($dump, basename($dump)));
+        $this->assertFalse($this->postgresService()->restore($dump, basename($dump))->ok);
     }
 
     public function test_a_file_that_is_not_a_dump_is_refused_before_psql_runs(): void
@@ -95,9 +101,79 @@ class BackupRestoreTest extends TestCase
 
         Process::fake();
 
-        $this->assertFalse($this->postgresService()->restore($junk, basename($junk)));
+        $this->assertFalse($this->postgresService()->restore($junk, basename($junk))->ok);
 
         Process::assertNotRan(fn ($process) => str_contains(implode(' ', (array) $process->command), 'psql'));
+    }
+
+    public function test_preflight_explains_what_is_wrong_before_a_restore_starts(): void
+    {
+        Process::fake();
+
+        $service = app(BackupService::class);
+
+        $missing = $service->directory().DIRECTORY_SEPARATOR.'shoeboy_backup_20200101_000000.sql';
+        $this->assertStringContainsString('no longer on this server', (string) $service->restorePreflight($missing));
+
+        $junk = $this->makeFile('not a database at all', 'sqlite');
+        $this->assertStringContainsString('not a valid SQLite', (string) $service->restorePreflight($junk));
+
+        $this->assertNull($service->restorePreflight($this->makeSqliteFile()));
+    }
+
+    public function test_a_successful_restore_reports_counts_and_is_logged(): void
+    {
+        $dump = $this->makeFile($this->dumpContents(), 'sql');
+
+        Process::fake(fn () => Process::result(''));
+
+        $result = $this->postgresService()->restore($dump, basename($dump));
+
+        $this->assertTrue($result->ok);
+        $this->assertStringContainsString('Database restored from', $result->message);
+        $this->assertArrayHasKey('users', $result->details['counts']);
+
+        $log = app(RestoreLog::class)->all();
+
+        $this->assertNotEmpty($log);
+        $this->assertTrue($log[0]['ok']);
+        $this->assertSame(basename($dump), $log[0]['file']);
+    }
+
+    public function test_restore_log_keeps_the_newest_entries_and_finds_failures(): void
+    {
+        $log = app(RestoreLog::class);
+        $log->clear();
+
+        for ($i = 0; $i < 12; $i++) {
+            $log->record(['file' => "f{$i}.sql", 'ok' => $i !== 3, 'message' => 'x']);
+        }
+
+        $entries = $log->all();
+
+        $this->assertCount(RestoreLog::LIMIT, $entries);
+        $this->assertSame('f11.sql', $entries[0]['file']);
+        $this->assertSame('f3.sql', $log->latestFailure()['file'] ?? null);
+        $this->assertArrayHasKey('at', $entries[0]);
+    }
+
+    public function test_restore_guard_recovers_only_abandoned_restores(): void
+    {
+        $guard = app(RestoreGuard::class);
+
+        $guard->markStart();
+        $this->assertTrue($guard->isRunning());
+        $this->assertFalse($guard->recoverStale());
+
+        // Pretend the restore died twenty minutes ago.
+        touch($guard->markerPath(), time() - 1200);
+        File::put($guard->maintenancePath(), '');
+
+        $this->assertTrue($guard->isStale());
+        $this->assertTrue($guard->recoverStale());
+        $this->assertFalse(File::exists($guard->markerPath()));
+        $this->assertFalse(File::exists($guard->maintenancePath()));
+        $this->assertFalse($guard->isRunning());
     }
 
     /** A BackupService that believes it is talking to PostgreSQL. */
@@ -162,6 +238,18 @@ class BackupRestoreTest extends TestCase
 
         File::put($path, $contents);
         $this->created[] = $path;
+
+        return $path;
+    }
+
+    private function makeSqliteFile(): string
+    {
+        $path = app(BackupService::class)->directory().DIRECTORY_SEPARATOR.'shoeboy_backup_20261214_000000.sqlite';
+        $this->created[] = $path;
+
+        $pdo = new \PDO('sqlite:'.$path);
+        $pdo->exec('CREATE TABLE sample (id INTEGER PRIMARY KEY, label TEXT)');
+        $pdo = null;
 
         return $path;
     }
