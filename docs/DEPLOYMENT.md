@@ -59,12 +59,14 @@ The repo includes `Dockerfile`, `docker/entrypoint.sh`, and `render.yaml`.
    php artisan key:generate --show
    ```
 3. On boot the entrypoint runs `config:cache`, `route:cache`, `view:cache`, `migrate --force`, and seeds only when the database is empty.
-4. **Scheduled jobs:** Render does not run Laravel's scheduler automatically. Add a **Cron Job** pointing at the service that runs every minute:
+4. **Scheduled jobs:** Render does not run Laravel's scheduler automatically. Expired reservations are released lazily whenever the workspace is opened, so selling keeps working — but the nightly `shoeboy:backup` snapshot only runs if you add a **Cron Job**:
    ```
    php artisan schedule:run
    ```
-   Without this, reservations will not auto-release and daily backups will not run.
-5. **Backups:** the image installs the **PostgreSQL 18 client** (`pg_dump`) from the PGDG repo, so it can dump any Render server (13–18) — the client must never be older than the server. Dumps are stored as `.sql` under `storage/app/backups`. In-app **restore/import** is SQLite-only — restore a Postgres dump with `psql` or Render's database tooling. Note the **free tier's disk is ephemeral**: snapshots are lost on redeploy/restart, so **create a backup, then download it immediately**.
+   Without it, create snapshots from **Data Backup & Recovery → Create backup**.
+5. **Backups:** the image installs the **PostgreSQL 18 client** (`pg_dump`/`psql`). Dumps are written with `--clean --if-exists`, so they can be replayed over a database that already holds the tables. **In-app restore works on PostgreSQL**: it takes a safety snapshot, enters maintenance mode, replays the dump inside a single transaction, migrates and clears the cache.
+
+   The free tier's disk is **ephemeral** — server copies are erased on restart or redeploy, so **download any backup you want to keep**. Full restore steps: [RECOVERY.md](RECOVERY.md).
 6. The free plan sleeps when idle, so the first request after a while is slow.
 
 ### Environment notes
@@ -86,8 +88,9 @@ Run Option A on the shop PC, then install **Tailscale** on the PC and on each st
 - [ ] `APP_KEY` set as a secret (never committed)
 - [ ] `APP_URL` matches the real public (or LAN) URL
 - [ ] Default seed passwords changed
-- [ ] Scheduler running (`schedule:run` every minute)
+- [ ] Scheduler running (`schedule:run` every minute), or snapshots taken manually
 - [ ] Backups verified (create one, download it, confirm it is non-empty)
+- [ ] Restore rehearsed once (see [RECOVERY.md](RECOVERY.md))
 - [ ] HTTPS enabled (Render provides it automatically; on LAN use `mkcert` if needed)
 
 ## Mobile

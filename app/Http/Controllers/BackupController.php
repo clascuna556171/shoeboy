@@ -61,7 +61,7 @@ class BackupController extends Controller
             $path = $this->backups->create('export');
             abort_unless($path, 404);
 
-            return response()->download($path, basename($path));
+            return response()->download($path, basename($path))->deleteFileAfterSend(true);
         }
 
         $database = $this->backups->databasePath();
@@ -85,15 +85,19 @@ class BackupController extends Controller
         $path = $this->backups->find($file);
         abort_unless($path, 404);
 
-        if (! $this->backups->isFileBased()) {
-            return back()->with('error', 'In-app restore is only supported for SQLite. Restore the SQL dump using your database host (psql, or the platform\'s restore tool).');
+        $name = basename($path);
+
+        if (! $this->backups->isFileBased() && ! $this->backups->looksLikePostgresDump($path)) {
+            return back()->with('error', 'That file is not a PostgreSQL dump this app can replay.');
         }
 
-        if (! $this->backups->restore($path, basename($path))) {
-            return back()->with('error', 'That backup could not be restored — it is not a valid SQLite database.');
+        if (! $this->backups->restore($path, $name)) {
+            return back()->with('error', $this->backups->isFileBased()
+                ? 'That backup could not be restored — it is not a valid SQLite database.'
+                : 'The restore failed and the database was left unchanged. Check storage/logs/laravel.log for the psql output.');
         }
 
-        return back()->with('success', 'Database restored from '.basename($path).'.');
+        return back()->with('success', 'Database restored from '.$name.'. You may need to sign in again.');
     }
 
     /** Import an uploaded .sqlite file and restore it (works on an empty install too). */
@@ -102,18 +106,18 @@ class BackupController extends Controller
         $request->validate([
             'backup' => ['required', 'file', 'max:51200'],
         ], [
-            'backup.required' => 'Choose a .sqlite backup file to import.',
+            'backup.required' => 'Choose a backup file to import.',
             'backup.max' => 'That backup file is too large (max 50 MB).',
         ]);
 
         $file = $request->file('backup');
 
-        if (! $this->backups->isFileBased()) {
-            return back()->with('error', 'Importing a .sqlite file is only available when the app runs on SQLite.');
-        }
-
-        if (! $this->backups->isValidSqlite($file->getRealPath())) {
-            return back()->with('error', 'That file is not a valid SQLite database backup.');
+        if ($this->backups->isFileBased()) {
+            if (! $this->backups->isValidSqlite($file->getRealPath())) {
+                return back()->with('error', 'That file is not a valid SQLite database backup.');
+            }
+        } elseif (! $this->backups->looksLikePostgresDump($file->getRealPath())) {
+            return back()->with('error', 'That file is not a PostgreSQL dump. Upload the .sql file created by Create backup.');
         }
 
         if (! $this->backups->import($file)) {
