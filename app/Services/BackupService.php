@@ -82,7 +82,14 @@ class BackupService
             return null;
         }
 
-        return sprintf('%s://%s:%s@%s:%s/%s', $scheme, urlencode((string) $user), urlencode((string) $pass), $host, $port, $database);
+        // Omit the password segment entirely when there is no password: the
+        // "user:@host" form makes some libpq builds fail with an empty error.
+        $credentials = urlencode((string) $user);
+        if ((string) $pass !== '') {
+            $credentials .= ':'.urlencode((string) $pass);
+        }
+
+        return sprintf('%s://%s@%s:%s/%s', $scheme, $credentials, $host, $port, $database);
     }
 
     /** Whether a required CLI utility is callable. */
@@ -143,7 +150,10 @@ class BackupService
      */
     protected function createFromDump(?string $prefix): ?string
     {
-        $binary = $this->driver() === 'pgsql' ? 'pg_dump' : 'mysqldump';
+        $binary = $this->driver() === 'pgsql'
+            ? (string) config('backup.pg_dump', 'pg_dump')
+            : (string) config('backup.mysqldump', 'mysqldump');
+
         $url = $this->connectionUrl();
 
         if (! $url) {
@@ -319,7 +329,7 @@ class BackupService
             return 'In-app restore is not available for this database driver.';
         }
 
-        if (! $this->binaryAvailable('psql')) {
+        if (! $this->binaryAvailable((string) config('backup.psql', 'psql'))) {
             return 'The psql client is not installed in this runtime, so a dump cannot be replayed.';
         }
 
@@ -430,7 +440,7 @@ class BackupService
             $result = Process::timeout(900)
                 ->env($this->psqlEnvironment($url))
                 ->run([
-                    'psql',
+                    (string) config('backup.psql', 'psql'),
                     '--dbname='.$this->urlWithoutPassword($url),
                     '--file='.$sourcePath,
                     '--single-transaction',
