@@ -6,7 +6,7 @@
 <div class="space-y-6">
 
     {{-- Header --}}
-    <div class="app-card p-5 lg:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div class="app-page-header flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div class="min-w-0">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Owner Tools</div>
             <h1 class="text-xl md:text-2xl font-bold tracking-tight text-[#1D1D1F] dark:text-white mt-0.5">Data Backup &amp; Recovery</h1>
@@ -43,19 +43,28 @@
     </div>
     @endif
 
-    @if($isFileBased)
-    {{-- Import / restore from file --}}
+    {{-- Restore / import --}}
     <div class="app-card p-5 lg:p-6">
-        <h2 class="font-bold text-base text-[#1D1D1F] dark:text-white">Restore / Import a backup</h2>
-        <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">Upload a <span class="font-mono">.sqlite</span> backup file. The current database is snapshotted first, so an import can always be rolled back.</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-bold text-base text-[#1D1D1F] dark:text-white">Restore a backup</h2>
+            <span class="badge badge-cancelled">Replaces data</span>
+        </div>
+        <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
+            @if($isFileBased)
+            Upload a <span class="font-mono">.sqlite</span> file, or use Restore on a snapshot below. The current file is copied first, so a bad restore can be undone.
+            @else
+            Upload a <span class="font-mono">.sql</span> dump, or use Restore on a snapshot below. The current database is copied first and the replay runs in a single transaction &mdash; if it fails, nothing changes. Everyone is signed out afterwards.
+            @endif
+        </p>
 
         <form action="{{ route('backups.import') }}" method="POST" enctype="multipart/form-data" class="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             @csrf
-            <input type="file" name="backup" accept=".sqlite,.db,application/x-sqlite3,application/octet-stream" required
+            <input type="file" name="backup" required
+                   accept="{{ $isFileBased ? '.sqlite,.db,application/x-sqlite3,application/octet-stream' : '.sql,.dump,application/sql,text/plain' }}"
                    class="app-input flex-1 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-neutral-100 dark:file:bg-neutral-800 file:text-neutral-700 dark:file:text-neutral-200 file:text-xs file:font-semibold">
             <button type="button"
                     data-confirm="Import and restore this backup?"
-                    data-confirm-message="Your current database will be replaced with the uploaded file. A safety snapshot of the current data is taken first."
+                    data-confirm-message="Your current database will be replaced with the uploaded file. A safety copy of the current data is taken first."
                     data-confirm-variant="danger"
                     data-confirm-icon="warning"
                     data-confirm-label="Import &amp; restore"
@@ -65,10 +74,33 @@
             </button>
         </form>
     </div>
-    @else
+
+    {{-- Restore history — kept in a file because a restore replaces the database --}}
+    @if(!empty($restoreLog))
     <div class="app-card p-5 lg:p-6">
-        <h2 class="font-bold text-base text-[#1D1D1F] dark:text-white">Restore a backup</h2>
-        <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">This installation runs on a server database, so snapshots are <span class="font-mono">.sql</span> dumps created with <span class="font-mono">pg_dump</span>. Restore them using your database host (for example <span class="font-mono">psql</span>, or your platform's restore tool).</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-base text-[#1D1D1F] dark:text-white">Restore history</h2>
+            <span class="text-[11px] text-neutral-500">Stored outside the database</span>
+        </div>
+        <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            A restore replaces the audit log too, so attempts are recorded here instead.
+        </p>
+
+        <div class="mt-4 space-y-2">
+            @foreach($restoreLog as $entry)
+            <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 px-3 py-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="badge {{ !empty($entry['ok']) ? 'badge-fulfilled' : 'badge-cancelled' }}">{{ !empty($entry['ok']) ? 'Restored' : 'Failed' }}</span>
+                    <span class="font-mono text-xs text-neutral-800 dark:text-neutral-200">{{ $entry['file'] ?? 'unknown file' }}</span>
+                    <span class="text-[11px] text-neutral-500">{{ \Illuminate\Support\Carbon::parse($entry['at'])->diffForHumans() }}</span>
+                    @if(!empty($entry['duration_ms']))
+                    <span class="text-[11px] text-neutral-400">{{ number_format(((int) $entry['duration_ms']) / 1000, 2) }}s</span>
+                    @endif
+                </div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{{ $entry['message'] ?? '' }}</p>
+            </div>
+            @endforeach
+        </div>
     </div>
     @endif
 

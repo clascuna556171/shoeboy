@@ -46,3 +46,10 @@ fullpapersummary.md
 boost.json
 opencode.json
 
+
+# Local agent tooling (not application code)
+/.agents/
+/.claude/
+/.opencode/
+/agent/
+/skills-lock.json
