@@ -96,10 +96,37 @@ class BackupService
     protected function binaryAvailable(string $binary): bool
     {
         try {
-            return Process::timeout(5)->run([$binary, '--version'])->successful();
+            return Process::timeout(5)->env($this->toolEnvironment())->run([$binary, '--version'])->successful();
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Environment for the database client tools.
+     *
+     * Windows web SAPIs expose a reduced $_SERVER, and Symfony's process layer
+     * intersects the inherited environment with it. That can drop SystemRoot,
+     * which makes libpq fail with an empty "error:" message. Supplying the
+     * essentials explicitly keeps the tools working from any SAPI; on Linux the
+     * missing keys simply are not added.
+     *
+     * @param  array<string, string>  $extra
+     * @return array<string, string>
+     */
+    protected function toolEnvironment(array $extra = []): array
+    {
+        $base = [];
+
+        foreach (['SystemRoot', 'windir', 'PATH', 'TEMP', 'TMP'] as $name) {
+            $value = getenv($name);
+
+            if (is_string($value) && $value !== '') {
+                $base[$name] = $value;
+            }
+        }
+
+        return array_merge($base, $extra);
     }
 
     /** Whether any business records exist yet (used to nudge an import). */
@@ -181,7 +208,7 @@ class BackupService
                 ? [$binary, '--dbname='.$url, '--file='.$target, '--no-owner', '--no-privileges', '--clean', '--if-exists']
                 : [$binary, '--result-file='.$target, $url];
 
-            $result = Process::timeout(180)->run($command);
+            $result = Process::timeout(180)->env($this->toolEnvironment())->run($command);
 
             if (! $result->successful() || ! File::exists($target) || filesize($target) === 0) {
                 Log::error('Database dump failed.', [
@@ -438,7 +465,7 @@ class BackupService
             $this->enterMaintenance();
 
             $result = Process::timeout(900)
-                ->env($this->psqlEnvironment($url))
+                ->env($this->toolEnvironment($this->psqlEnvironment($url)))
                 ->run([
                     (string) config('backup.psql', 'psql'),
                     '--dbname='.$this->urlWithoutPassword($url),
