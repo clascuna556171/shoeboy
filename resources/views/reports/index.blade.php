@@ -4,7 +4,19 @@
 
 @php
     $net = $metrics['net_operating_balance'];
-    $netPositive = $net >= 0;
+    $netZero = abs($net) < 0.005;
+    $netPositive = $net > 0;
+    $netColor = $netZero
+        ? 'text-neutral-900 dark:text-white'
+        : ($netPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300');
+    $netColorSoft = $netZero
+        ? 'text-neutral-900 dark:text-white'
+        : ($netPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400');
+    $netCardClass = $netZero
+        ? 'bg-white dark:bg-[#1C1C1E] border-neutral-200 dark:border-neutral-800'
+        : ($netPositive
+            ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50'
+            : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-900/50');
 @endphp
 
 @section('content')
@@ -55,12 +67,17 @@
 
     {{-- Headline numbers: net balance is the takeaway, the rest support it --}}
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="rounded-3xl p-5 border shadow-sm {{ $netPositive ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50' : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-900/50' }}">
-            <div class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Net Operating Balance</div>
-            <div class="mt-1 text-3xl sm:text-5xl font-bold font-mono tracking-tight tabular-nums whitespace-nowrap {{ $netPositive ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300' }}">
-                {{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}
+        <div class="rounded-3xl p-5 border shadow-sm h-full {{ $netCardClass }}">
+            <div class="h-full flex flex-col justify-center items-end text-right">
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Net Operating Balance</span>
+                    <span class="badge badge-neutral shrink-0">{{ $range->isAll() ? 'All time' : $range->presetLabel() }}</span>
+                </div>
+                <div class="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums whitespace-nowrap {{ $netColor }}">
+                    {{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}
+                </div>
+                <p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">Gross profit minus store expenses{{ $range->isAll() ? '.' : ' for '.$range->rangeLabel().'.' }}</p>
             </div>
-            <p class="text-xs text-neutral-500 mt-1">Gross profit minus store expenses.</p>
         </div>
 
         <div class="lg:col-span-2 app-card p-5 flex flex-col justify-between">
@@ -77,22 +94,22 @@
                 <div class="mt-4 hidden xl:flex flex-col items-stretch gap-2 xl:flex-row xl:items-center">
                     <div class="flex-1 min-w-0 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30 p-3">
                         <div class="text-xs font-medium uppercase tracking-wider text-neutral-500">Gross Sales</div>
-                        <x-money :value="$metrics['total_revenue']" class="mt-1 block font-mono text-lg font-bold text-[#1D1D1F] dark:text-white" />
+                        <x-money :value="$metrics['total_revenue']" class="mt-1 block text-right font-mono text-lg font-bold text-[#1D1D1F] dark:text-white" />
                     </div>
                     <div class="self-center font-mono text-lg text-neutral-500 dark:text-neutral-400">−</div>
                     <div class="flex-1 min-w-0 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30 p-3">
                         <div class="text-xs font-medium uppercase tracking-wider text-neutral-500">Allocated COGS</div>
-                        <x-money :value="$metrics['total_cogs']" class="mt-1 block font-mono text-lg font-bold text-neutral-800 dark:text-neutral-200" />
+                        <x-money :value="$metrics['total_cogs']" class="mt-1 block text-right font-mono text-lg font-bold text-neutral-800 dark:text-neutral-200" />
                     </div>
                     <div class="self-center font-mono text-lg text-neutral-500 dark:text-neutral-400">=</div>
                     <div class="flex-1 min-w-0 rounded-xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3">
                         <div class="text-xs font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Gross Profit</div>
-                        <x-money :value="$metrics['gross_profit']" class="mt-1 block font-mono text-lg font-bold text-emerald-700 dark:text-emerald-300" />
+                        <x-money :value="$metrics['gross_profit']" class="mt-1 block text-right font-mono text-lg font-bold text-emerald-700 dark:text-emerald-300" />
                     </div>
                     <div class="self-center font-mono text-lg text-neutral-500 dark:text-neutral-400">−</div>
                     <div class="flex-1 min-w-0 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30 p-3">
                         <div class="text-xs font-medium uppercase tracking-wider text-neutral-500">Store Expenses</div>
-                        <x-money :value="$metrics['total_expenses']" class="mt-1 block font-mono text-lg font-bold text-rose-600 dark:text-rose-400" />
+                        <x-money :value="$metrics['total_expenses']" class="mt-1 block text-right font-mono text-lg font-bold text-rose-600 dark:text-rose-400" />
                     </div>
                 </div>
 
@@ -100,7 +117,7 @@
                 <div class="mt-4 hidden xl:flex items-center justify-end gap-2 border-t border-neutral-100 dark:border-neutral-800 pt-3">
                     <span class="font-mono text-lg text-neutral-500 dark:text-neutral-400">=</span>
                     <span class="text-xs font-medium uppercase tracking-wider text-neutral-500">Net Operating Balance</span>
-                    <span class="font-mono text-lg font-bold {{ $netPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400' }}">{{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}</span>
+                    <span class="font-mono text-lg font-bold tabular-nums {{ $netColorSoft }}">{{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}</span>
                 </div>
 
                 {{-- Mobile/tablet: aligned compact equation --}}
@@ -126,9 +143,9 @@
                         <x-money :value="$metrics['total_expenses']" class="font-mono text-sm font-bold text-rose-600 dark:text-rose-400" />
                     </div>
                     <div class="flex items-center gap-2.5 px-3 py-2.5 bg-neutral-50 dark:bg-neutral-800/40">
-                        <span class="w-4 shrink-0 text-center font-mono text-sm {{ $netPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">=</span>
+                        <span class="w-4 shrink-0 text-center font-mono text-sm {{ $netZero ? 'text-neutral-400' : ($netPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') }}">=</span>
                         <span class="flex-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">Net Balance</span>
-                        <span class="font-mono text-base font-bold {{ $netPositive ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400' }}">{{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}</span>
+                        <span class="font-mono text-base font-bold tabular-nums {{ $netColorSoft }}">{{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -140,7 +157,13 @@
         <div class="p-4 border-b border-neutral-200 dark:border-neutral-800">
             <div class="mb-3">
                 <div class="text-sm font-semibold text-neutral-900 dark:text-white">Breakdown</div>
-                <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">Each view below sums to the totals above.</p>
+                <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                    @if($range->isAll())
+                        Each view below sums to the totals above.
+                    @else
+                        Totals and the session, sales, and expense ledgers follow {{ $range->presetLabel() }} ({{ $range->rangeLabel() }}). Batch and price-tier breakdowns stay lifetime.
+                    @endif
+                </p>
             </div>
 
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -178,7 +201,7 @@
                         <tr class="bg-neutral-50/60 dark:bg-neutral-800/30">
                             <x-report-sort-th column="batch_code" label="Batch" />
                             <x-report-sort-th column="supplier_name" label="Supplier" />
-                            <th class="py-3 px-4 font-semibold text-center">Pairs (S/R/A)</th>
+                            <th class="py-3 px-4 font-semibold text-right">Pairs (S/R/A)</th>
                             <x-report-sort-th column="total_cost" label="Batch Cost" align="right" />
                             <x-report-sort-th column="realized_revenue" label="Realized Sales" align="right" />
                             <x-report-sort-th column="order_profit_sum" label="Order Profit" align="right" />
@@ -194,17 +217,19 @@
                                 <span class="block text-[10px] text-neutral-500">{{ $b['date_acquired'] }}</span>
                             </td>
                             <td class="py-3.5 px-4 font-semibold text-neutral-800 dark:text-neutral-200">{{ $b['supplier_name'] }}</td>
-                            <td class="py-3.5 px-4 text-center font-mono">
+                            <td class="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
                                 <span class="text-neutral-900 dark:text-white font-bold">{{ $b['sold_pairs'] }}</span> /
                                 <span class="text-amber-600">{{ $b['reserved_pairs'] }}</span> /
                                 <span class="text-emerald-600">{{ $b['available_pairs'] }}</span>
                             </td>
                             <td class="py-3.5 px-4 text-right font-mono text-neutral-600 dark:text-neutral-400"><x-money :value="$b['total_cost']" /></td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="$b['realized_revenue']" /></td>
-                            <td class="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">+₱{{ number_format($b['order_profit_sum'], 2) }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono font-bold {{ $b['order_profit_sum'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">
+                                <x-signed-money :value="$b['order_profit_sum']" />
+                            </td>
                             <td class="py-3.5 px-4 text-right font-mono text-rose-500"><x-money :value="$b['batch_expenses']" /></td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold {{ $b['net_proceeds'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500' }}">
-                                {{ $b['net_proceeds'] >= 0 ? '+' : '−' }}₱{{ number_format(abs($b['net_proceeds']), 2) }}
+                                <x-signed-money :value="$b['net_proceeds']" />
                             </td>
                         </tr>
                         @endforeach
@@ -216,10 +241,10 @@
                             <td class="py-3 px-4 text-right font-mono text-neutral-600 dark:text-neutral-400"><x-money :value="collect($batchReports)->sum('total_cost')" /></td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="collect($batchReports)->sum('realized_revenue')" /></td>
                             @php($profitTotal = collect($batchReports)->sum('order_profit_sum'))
-                            <td class="py-3 px-4 text-right font-mono font-bold {{ $profitTotal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">{{ $profitTotal >= 0 ? '+' : '−' }}₱{{ number_format(abs($profitTotal), 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold {{ $profitTotal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}"><x-signed-money :value="$profitTotal" /></td>
                             <td class="py-3 px-4 text-right font-mono text-rose-500"><x-money :value="collect($batchReports)->sum('batch_expenses')" /></td>
                             @php($netTotal = collect($batchReports)->sum('net_proceeds'))
-                            <td class="py-3 px-4 text-right font-mono font-bold {{ $netTotal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500' }}">{{ $netTotal >= 0 ? '+' : '−' }}₱{{ number_format(abs($netTotal), 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold {{ $netTotal >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500' }}"><x-signed-money :value="$netTotal" /></td>
                         </tr>
                     </tfoot>
                     @endif
@@ -234,7 +259,7 @@
                     <thead class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wider border-b border-neutral-200 dark:border-neutral-800">
                         <tr class="bg-neutral-50/60 dark:bg-neutral-800/30">
                             <x-report-sort-th column="date" label="Date" />
-                            <x-report-sort-th column="orders_count" label="Completed Orders" align="center" />
+                            <x-report-sort-th column="orders_count" label="Completed Orders" align="right" />
                             <x-report-sort-th column="gross_sales" label="Gross Sales" align="right" />
                             <x-report-sort-th column="net_profit" label="Realized Net Profit" align="right" />
                             <x-report-sort-th column="cash_collected" label="Cash Collected" align="right" />
@@ -245,9 +270,11 @@
                         @forelse($sessionReports as $s)
                         <tr class="app-row hover:bg-neutral-50/70 dark:hover:bg-neutral-800/30">
                             <td class="py-3.5 px-4 font-mono font-bold text-neutral-800 dark:text-neutral-200">{{ $s['date'] }}</td>
-                            <td class="py-3.5 px-4 text-center font-mono font-semibold">{{ $s['orders_count'] }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono tabular-nums font-semibold">{{ $s['orders_count'] }}</td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="$s['gross_sales']" /></td>
-                            <td class="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">+₱{{ number_format($s['net_profit'], 2) }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono font-bold {{ $s['net_profit'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">
+                                <x-signed-money :value="$s['net_profit']" />
+                            </td>
                             <td class="py-3.5 px-4 text-right font-mono text-neutral-700 dark:text-neutral-300"><x-money :value="$s['cash_collected']" /></td>
                             <td class="py-3.5 px-4 text-right font-mono text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="$s['gcash_collected']" /></td>
                         </tr>
@@ -266,9 +293,11 @@
                     <tfoot class="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30">
                         <tr>
                             <td class="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">Totals</td>
-                            <td class="py-3 px-4 text-center font-mono font-bold">{{ collect($sessionReports)->sum('orders_count') }}</td>
+                            <td class="py-3 px-4 text-right font-mono tabular-nums font-bold">{{ collect($sessionReports)->sum('orders_count') }}</td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="collect($sessionReports)->sum('gross_sales')" /></td>
-                            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">+₱{{ number_format(collect($sessionReports)->sum('net_profit'), 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                <x-signed-money :value="collect($sessionReports)->sum('net_profit')" />
+                            </td>
                             <td class="py-3 px-4 text-right font-mono text-neutral-700 dark:text-neutral-300"><x-money :value="collect($sessionReports)->sum('cash_collected')" /></td>
                             <td class="py-3 px-4 text-right font-mono text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="collect($sessionReports)->sum('gcash_collected')" /></td>
                         </tr>
@@ -285,7 +314,7 @@
                     <thead class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wider border-b border-neutral-200 dark:border-neutral-800">
                         <tr class="bg-neutral-50/60 dark:bg-neutral-800/30">
                             <x-report-sort-th column="tier" label="Price Tier" />
-                            <x-report-sort-th column="sold_count" label="Units Sold / Total" align="center" />
+                            <x-report-sort-th column="sold_count" label="Units Sold / Total" align="right" />
                             <x-report-sort-th column="total_revenue" label="Gross Sales" align="right" />
                             <x-report-sort-th column="total_cogs" label="Allocated COGS" align="right" />
                             <x-report-sort-th column="net_profit" label="Net Profit" align="right" />
@@ -295,10 +324,12 @@
                         @foreach($tierReports as $t)
                         <tr class="app-row hover:bg-neutral-50/70 dark:hover:bg-neutral-800/30">
                             <td class="py-3.5 px-4 font-semibold text-neutral-800 dark:text-neutral-200">{{ $t['tier'] }}</td>
-                            <td class="py-3.5 px-4 text-center font-mono">{{ $t['sold_count'] }} / {{ $t['total_items'] }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">{{ $t['sold_count'] }} / {{ $t['total_items'] }}</td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="$t['total_revenue']" /></td>
                             <td class="py-3.5 px-4 text-right font-mono text-neutral-500"><x-money :value="$t['total_cogs']" /></td>
-                            <td class="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">+₱{{ number_format($t['net_profit'], 2) }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono font-bold {{ $t['net_profit'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">
+                                <x-signed-money :value="$t['net_profit']" />
+                            </td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -308,7 +339,9 @@
                             <td colspan="2" class="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">Totals</td>
                             <td class="py-3 px-4 text-right font-mono font-bold text-[#0071E3] dark:text-[#0A84FF]"><x-money :value="collect($tierReports)->sum('total_revenue')" /></td>
                             <td class="py-3 px-4 text-right font-mono text-neutral-500"><x-money :value="collect($tierReports)->sum('total_cogs')" /></td>
-                            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">+₱{{ number_format(collect($tierReports)->sum('net_profit'), 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                <x-signed-money :value="collect($tierReports)->sum('net_profit')" />
+                            </td>
                         </tr>
                     </tfoot>
                     @endif
@@ -349,7 +382,9 @@
                             </td>
                             <td class="py-3.5 px-4 whitespace-nowrap"><span class="badge {{ $s['channel'] === 'Live Stream' ? 'badge-live' : 'badge-pos' }}">{{ $s['channel'] }}</span></td>
                             <td class="py-3.5 px-4 text-right font-mono font-bold"><x-money :value="$s['awarded_price']" /></td>
-                            <td class="py-3.5 px-4 text-right font-mono font-bold {{ $s['unit_profit'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">{{ $s['unit_profit'] >= 0 ? '+' : '−' }}₱{{ number_format(abs($s['unit_profit']), 2) }}</td>
+                            <td class="py-3.5 px-4 text-right font-mono font-bold {{ $s['unit_profit'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">
+                                <x-signed-money :value="$s['unit_profit']" />
+                            </td>
                             <td class="py-3.5 px-4">
                                 <x-cell :value="$s['customer']" class="text-neutral-700 dark:text-neutral-300" />
                             </td>
@@ -378,8 +413,8 @@
                     <tfoot class="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30">
                         <tr>
                             <td colspan="3" class="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">Totals — {{ count($salesLedger) }} {{ count($salesLedger) === 1 ? 'pair' : 'pairs' }}</td>
-                            <td class="py-3 px-4 text-right font-mono font-bold">₱{{ number_format($salesGross, 2) }}</td>
-                            <td class="py-3 px-4 text-right font-mono font-bold {{ $salesProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}">{{ $salesProfit >= 0 ? '+' : '−' }}₱{{ number_format(abs($salesProfit), 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold"><x-money :value="$salesGross" /></td>
+                            <td class="py-3 px-4 text-right font-mono font-bold {{ $salesProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}"><x-signed-money :value="$salesProfit" /></td>
                             <td colspan="2"></td>
                         </tr>
                     </tfoot>
@@ -428,7 +463,7 @@
                     <tfoot class="border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30">
                         <tr>
                             <td colspan="5" class="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">Total — {{ count($expenseLedger) }} {{ count($expenseLedger) === 1 ? 'entry' : 'entries' }}</td>
-                            <td class="py-3 px-4 text-right font-mono font-bold text-rose-500">₱{{ number_format($expenseTotal, 2) }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-rose-500"><x-money :value="$expenseTotal" /></td>
                         </tr>
                     </tfoot>
                     @endif

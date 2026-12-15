@@ -46,22 +46,22 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="app-card p-5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Stock Logged</div>
-            <div class="mt-1 font-mono text-2xl font-bold text-[#1D1D1F] dark:text-white">{{ $stats['logged'] }}<span class="text-neutral-400 text-lg"> / {{ $stats['total_pairs'] }}</span></div>
+            <div class="mt-1 text-right font-mono text-2xl font-bold tabular-nums text-[#1D1D1F] dark:text-white">{{ $stats['logged'] }}<span class="text-neutral-400 text-lg"> / {{ $stats['total_pairs'] }}</span></div>
             <p class="text-xs text-neutral-500 mt-1">Pairs serialized into this batch.</p>
         </div>
         <div class="app-card p-5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Available</div>
-            <div class="mt-1 font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-300">{{ $stats['available'] }}</div>
+            <div class="mt-1 text-right font-mono text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{{ $stats['available'] }}</div>
             <p class="text-xs text-neutral-500 mt-1">Ready to sell or claim.</p>
         </div>
         <div class="app-card p-5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">Reserved</div>
-            <div class="mt-1 font-mono text-2xl font-bold text-amber-700 dark:text-amber-300">{{ $stats['reserved'] }}</div>
+            <div class="mt-1 text-right font-mono text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-300">{{ $stats['reserved'] }}</div>
             <p class="text-xs text-neutral-500 mt-1">Held by active claims.</p>
         </div>
         <div class="app-card p-5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Sold</div>
-            <div class="mt-1 font-mono text-2xl font-bold text-neutral-800 dark:text-neutral-200">{{ $stats['sold'] }}</div>
+            <div class="mt-1 text-right font-mono text-2xl font-bold tabular-nums text-neutral-800 dark:text-neutral-200">{{ $stats['sold'] }}</div>
             <p class="text-xs text-neutral-500 mt-1">Settled and paid out.</p>
         </div>
     </div>

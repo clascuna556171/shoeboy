@@ -105,8 +105,8 @@
                         <x-sort-th-server column="name" label="Name & Contact" />
                         <x-sort-th-server column="email" label="Email Address" />
                         <x-sort-th-server column="role" label="Role" align="center" />
-                        <x-sort-th-server column="orders_count" label="Orders Awarded" align="center" />
-                        <x-sort-th-server column="verified_payments_count" label="Verified Payments" align="center" />
+                        <x-sort-th-server column="orders_count" label="Orders Awarded" align="right" />
+                        <x-sort-th-server column="verified_payments_count" label="Verified Payments" align="right" />
                         <th class="py-3 px-4 font-semibold text-center">Status</th>
                         <th class="py-3 px-4 font-semibold text-right">Actions</th>
                     </tr>
@@ -129,8 +129,8 @@
                         <td class="py-3.5 px-4 text-center">
                             <x-status-badge kind="role" :value="$user->role" />
                         </td>
-                        <td class="py-3.5 px-4 text-center font-mono font-semibold">{{ $user->orders_count }}</td>
-                        <td class="py-3.5 px-4 text-center font-mono font-semibold">{{ $user->verified_payments_count }}</td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums font-semibold">{{ $user->orders_count }}</td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums font-semibold">{{ $user->verified_payments_count }}</td>
                         <td class="py-3.5 px-4 text-center">
                             @if($user->is_active)
                                 <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">

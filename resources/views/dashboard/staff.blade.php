@@ -11,6 +11,11 @@
              localStorage.setItem('shoeboy.staff.tab', tab);
          },
 
+         // Keep client-rendered money aligned with PHP-rendered amounts (2 decimals).
+         peso(value) {
+             return '₱' + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+         },
+
          // Resolve the relevant order id for an item so the shared lazy panel can
          // be opened (and preloaded on hover) without pre-rendering modals.
          orderPanelUrl(item, kind) {
@@ -353,7 +358,7 @@
                                 <h3 class="font-bold text-lg text-[#1D1D1F] dark:text-white mt-1" x-text="selectedClaimShoe.brand + ' ' + selectedClaimShoe.model"></h3>
                             </div>
                             <div class="text-right">
-                                <div class="text-xl font-bold font-mono text-[#1D1D1F] dark:text-white" x-text="'₱' + Number(selectedClaimShoe.listed_price).toLocaleString()"></div>
+                                <div class="text-xl font-bold font-mono text-[#1D1D1F] dark:text-white" x-text="peso(selectedClaimShoe.listed_price)"></div>
                                 <div class="text-xs text-neutral-500">Listed Price</div>
                             </div>
                         </div>
@@ -489,7 +494,7 @@
                             </div>
                             <div class="text-right">
                                 <span class="text-xs text-neutral-500 block">Ticket Total</span>
-                                <span class="font-mono font-bold text-lg text-[#1D1D1F] dark:text-white" x-text="'₱' + claimTotal.toLocaleString()"></span>
+                                <span class="font-mono font-bold text-lg text-[#1D1D1F] dark:text-white" x-text="peso(claimTotal)"></span>
                             </div>
                         </div>
 
@@ -638,7 +643,7 @@
                             </div>
 
                             <div class="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800">
-                                <span class="font-mono font-bold text-base text-[#1D1D1F] dark:text-white" x-text="'₱' + Number(shoe.listed_price).toLocaleString()"></span>
+                                <span class="font-mono font-bold text-base text-[#1D1D1F] dark:text-white" x-text="peso(shoe.listed_price)"></span>
                                 <button @click="addToPos(shoe)"
                                         type="button"
                                         :disabled="posCart.some(i => i.id === shoe.id)"
@@ -681,7 +686,7 @@
                                     <div class="text-[11px] text-neutral-500 font-mono" x-text="item.sku + ' • ' + item.size"></div>
                                 </div>
                                 <div class="flex items-center gap-3">
-                                    <span class="font-mono font-bold" x-text="'₱' + Number(item.listed_price).toLocaleString()"></span>
+                                    <span class="font-mono font-bold" x-text="peso(item.listed_price)"></span>
                                     <button @click="removeFromPos(item.id)" class="text-neutral-500 hover:text-rose-500">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
@@ -711,7 +716,7 @@
 
                         <div class="flex justify-between items-baseline pt-2 border-t border-neutral-200 dark:border-neutral-700">
                             <span class="font-bold text-sm text-[#1D1D1F] dark:text-white">Amount Due:</span>
-                            <span class="font-mono font-bold text-xl text-[#0071E3] dark:text-[#0A84FF]" x-text="'₱' + posFinal.toLocaleString()"></span>
+                            <span class="font-mono font-bold text-xl text-[#0071E3] dark:text-[#0A84FF]" x-text="peso(posFinal)"></span>
                         </div>
                     </div>
 
@@ -754,7 +759,7 @@
                                 </template>
                                 <div class="flex items-center justify-between pt-1 border-t border-neutral-200 dark:border-neutral-700">
                                     <span class="text-sm text-neutral-500">Change:</span>
-                                    <span class="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400" x-text="'₱' + posChange.toLocaleString()"></span>
+                                    <span class="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400" x-text="peso(posChange)"></span>
                                 </div>
                             </div>
                         </template>
@@ -770,7 +775,7 @@
                                 :disabled="posCart.length === 0"
                                 class="app-btn app-btn-primary w-full py-3.5">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            <span x-text="posCart.length === 0 ? 'Add a pair to start' : 'Complete Sale · ₱' + posFinal.toLocaleString()"></span>
+                            <span x-text="posCart.length === 0 ? 'Add a pair to start' : 'Complete Sale · ' + peso(posFinal)"></span>
                         </button>
                     </form>
 
@@ -850,7 +855,7 @@
                             <span class="inline-flex items-center rounded-md bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300" x-text="item.batch ? item.batch.batch_code : ''"></span>
                             <span class="text-[11px] text-neutral-500" x-text="item.condition"></span>
                         </div>
-                        <div class="app-list-card-extra text-xs text-neutral-500">Repair cost: <span class="font-mono" x-text="'₱' + Number(item.repair_cost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })"></span></div>
+                        <div class="app-list-card-extra text-xs text-neutral-500">Repair cost: <span class="font-mono" x-text="peso(item.repair_cost)"></span></div>
                         <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
                             <template x-if="item.triage_status === 'washing'">
                                 <button type="button" class="app-btn app-btn-secondary app-btn-sm flex-1" :disabled="triageBusy === item.id" @click="setTriage(item, 'under_repair')">
@@ -905,7 +910,7 @@
                                 </div>
                             </td>
                             <td class="py-3 px-3" x-text="item.condition"></td>
-                            <td class="py-3 px-3 text-right font-mono text-neutral-500" x-text="'₱' + Number(item.repair_cost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })"></td>
+                            <td class="py-3 px-3 text-right font-mono text-neutral-500" x-text="peso(item.repair_cost)"></td>
                             <td class="py-3 px-3 text-center">
                                 <span class="badge"
                                       :class="item.triage_status === 'washing' ? 'badge-washing' : (item.triage_status === 'under_repair' ? 'badge-repair' : 'badge-available')"
@@ -962,7 +967,7 @@
                 <div>
                     <label class="app-label">Payment Amount (₱)</label>
                     <div class="app-input font-mono flex items-center justify-between bg-neutral-100/70 dark:bg-neutral-800/60 cursor-not-allowed"
-                         x-text="'₱' + Number(payAmount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })"></div>
+                         x-text="peso(payAmount || 0)"></div>
                     <input type="hidden" name="amount" :value="payAmount">
                     <span class="text-xs text-neutral-500 mt-1 block">Locked to the order total.</span>
                 </div>

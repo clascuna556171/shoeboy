@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\ReportingService;
+use App\Support\DateRange;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class ReportController extends Controller
@@ -14,17 +14,13 @@ class ReportController extends Controller
 
     public function index(Request $request): View
     {
-        $request->validate([
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date'],
-        ]);
-
-        $startDate = $request->query('start_date');
-        $endDate = $request->query('end_date');
+        $range = DateRange::fromRequest($request);
+        $startDate = $range->startDate();
+        $endDate = $range->endDate();
         $sort = $request->query('sort');
         $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
 
-        $metrics = $this->reportingService->getOverallFinancialMetrics();
+        $metrics = $this->reportingService->getOverallFinancialMetrics($range->start, $range->end);
 
         $batchReports = $this->sortRows(
             $this->reportingService->getBatchProfitSummary(),
@@ -58,6 +54,7 @@ class ReportController extends Controller
         );
 
         return view('reports.index', compact(
+            'range',
             'metrics',
             'batchReports',
             'tierReports',
@@ -151,7 +148,7 @@ class ReportController extends Controller
             'staff_id' => ['nullable', 'integer', 'exists:users,id'],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date'],
-            'preset' => ['nullable', 'in:all,today,week,month,last30,year,custom'],
+            'preset' => ['nullable', 'string', 'in:'.implode(',', DateRange::validPresets())],
         ]);
 
         return [
@@ -179,18 +176,9 @@ class ReportController extends Controller
      */
     protected function resolveRange(Request $request): array
     {
-        $preset = $request->query('preset');
-        $now = Carbon::now();
+        $range = DateRange::fromRequest($request);
 
-        return match ($preset) {
-            'today' => [$now->toDateString(), $now->toDateString()],
-            'week' => [$now->copy()->startOfWeek()->toDateString(), $now->toDateString()],
-            'month' => [$now->copy()->startOfMonth()->toDateString(), $now->toDateString()],
-            'last30' => [$now->copy()->subDays(29)->toDateString(), $now->toDateString()],
-            'year' => [$now->copy()->startOfYear()->toDateString(), $now->toDateString()],
-            'custom' => [$request->query('start_date'), $request->query('end_date')],
-            default => [null, null],
-        };
+        return [$range->startDate(), $range->endDate()];
     }
 
     protected function excelResponse(string $content, string $filename): Response
