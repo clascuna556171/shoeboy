@@ -6,7 +6,29 @@
 
 @php
     $net = $metrics['net_operating_balance'];
-    $netPositive = $net >= 0;
+    $netZero = abs($net) < 0.005;
+    $netPositive = $net > 0;
+    $netState = $netZero ? 'neutral' : ($netPositive ? 'positive' : 'negative');
+    $netColor = $netZero
+        ? 'text-neutral-900 dark:text-white'
+        : ($netPositive
+            ? 'text-emerald-600 dark:text-emerald-400'
+            : 'text-amber-600 dark:text-amber-400');
+    $heroBorderClass = $netZero
+        ? 'border-neutral-200 dark:border-neutral-800'
+        : ($netPositive
+            ? 'border-emerald-200/70 dark:border-emerald-900/50'
+            : 'border-amber-200/70 dark:border-amber-900/50');
+    $heroPanelClass = $netZero
+        ? 'bg-neutral-50 dark:bg-neutral-900/40 border-neutral-100 dark:border-neutral-800'
+        : ($netPositive
+            ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-100/80 dark:border-emerald-900/40'
+            : 'bg-amber-50/70 dark:bg-amber-950/20 border-amber-100/80 dark:border-amber-900/40');
+    $heroMotifClass = $netZero
+        ? 'text-neutral-500/10 dark:text-neutral-300/10'
+        : ($netPositive
+            ? 'text-emerald-600/10 dark:text-emerald-300/10'
+            : 'text-amber-600/10 dark:text-amber-300/10');
 @endphp
 
 <div class="space-y-8">
@@ -14,7 +36,9 @@
     {{-- ============================================================
          PAGE HEADER
     ============================================================= --}}
-    <header class="app-card p-5 lg:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <header class="app-card p-5 lg:p-6 space-y-4">
+
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
 
         <div class="min-w-0">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
@@ -123,6 +147,112 @@
                 Manage Staff
             </a>
 
+        </div>{{-- /header actions --}}
+
+        </div>{{-- /header top row --}}
+
+        {{-- Date range (owner reporting period) --}}
+        <div class="pt-4 border-t border-neutral-100 dark:border-neutral-800
+                    flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+
+            <form method="GET" action="{{ route('dashboard') }}"
+                  x-data="{ preset: @js($range->preset) }"
+                  class="flex flex-wrap items-center gap-2">
+
+                <label for="owner-period"
+                       class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    Period
+                </label>
+
+                <select id="owner-period" name="preset" x-model="preset"
+                        @change="if (preset !== 'custom') $el.form.requestSubmit()"
+                        class="app-select app-input-sm !w-auto font-semibold">
+                    @foreach(\App\Support\DateRange::groupedPresets() as $groupLabel => $presets)
+                        <optgroup label="{{ $groupLabel }}">
+                            @foreach($presets as $key => $label)
+                                <option value="{{ $key }}" @selected($range->preset === $key)>{{ $label }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                </select>
+
+                @if($range->isBrowse())
+                    <div class="inline-flex items-center gap-1">
+                        <a href="{{ route('dashboard', ['preset' => $range->preset, 'anchor' => $range->previousBrowseAnchor()]) }}"
+                           aria-label="Previous period"
+                           title="Previous period"
+                           class="app-btn app-btn-secondary app-btn-sm !px-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                            </svg>
+                        </a>
+
+                        <span class="min-w-[8.5rem] px-2 text-center text-sm font-semibold text-neutral-900 dark:text-white whitespace-nowrap">
+                            {{ $range->periodLabel() }}
+                        </span>
+
+                        @if($range->nextBrowseAnchor())
+                            <a href="{{ route('dashboard', ['preset' => $range->preset, 'anchor' => $range->nextBrowseAnchor()]) }}"
+                               aria-label="Next period"
+                               title="Next period"
+                               class="app-btn app-btn-secondary app-btn-sm !px-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                                </svg>
+                            </a>
+                        @else
+                            <span aria-disabled="true"
+                                  aria-label="Next period (at current period)"
+                                  class="app-btn app-btn-secondary app-btn-sm !px-2 opacity-40 cursor-not-allowed">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                                </svg>
+                            </span>
+                        @endif
+                    </div>
+                @endif
+
+                <div x-show="preset === 'custom'" x-cloak class="flex flex-wrap items-center gap-2">
+                    <input type="date" name="start_date"
+                           value="{{ $range->startDate() }}"
+                           :disabled="preset !== 'custom'"
+                           aria-label="Start date"
+                           autocomplete="off"
+                           class="app-input app-input-sm !w-auto">
+
+                    <span class="text-xs text-neutral-500">to</span>
+
+                    <input type="date" name="end_date"
+                           value="{{ $range->endDate() }}"
+                           :disabled="preset !== 'custom'"
+                           aria-label="End date"
+                           autocomplete="off"
+                           class="app-input app-input-sm !w-auto">
+
+                    <button type="submit" class="app-btn app-btn-primary app-btn-sm">Apply</button>
+                </div>
+            </form>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+                <span>
+                    Showing
+                    <strong class="font-semibold text-neutral-700 dark:text-neutral-200">{{ $range->presetLabel() }}</strong>
+                    <span class="text-neutral-400 dark:text-neutral-600">·</span>
+                    <span class="font-mono">{{ $range->rangeLabel() }}</span>
+                </span>
+
+                @if(! $range->isAll())
+                    <a href="{{ route('dashboard') }}"
+                       class="font-semibold text-[#0071E3] dark:text-[#0A84FF] hover:underline">
+                        Reset
+                    </a>
+                @endif
+            </div>
+
         </div>
 
     </header>
@@ -133,12 +263,14 @@
     ============================================================= --}}
     <section aria-labelledby="financial-overview" data-tour="financial">
 
-        <div class="mb-3">
+        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="financial-overview"
                 class="text-base font-semibold text-neutral-900 dark:text-white">
                 Financial position
             </h2>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">
+                {{ $range->isAll() ? 'All time' : $range->presetLabel().' · '.$range->rangeLabel() }}
+            </p>
         </div>
 
 
@@ -148,58 +280,72 @@
             {{-- PRIMARY FINANCIAL CARD --}}
             <div class="xl:col-span-7
                         rounded-2xl
-                        border border-neutral-200 dark:border-neutral-800
+                        border {{ $heroBorderClass }}
                         bg-white dark:bg-[#1C1C1E]
                         shadow-sm
-                        overflow-hidden">
+                        overflow-hidden
+                        flex flex-col h-full">
 
                 <div class="p-6 sm:p-7">
 
-                    <div class="flex flex-col sm:flex-row
-                                sm:items-start sm:justify-between gap-4">
+                    <div class="w-full grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]
+                                items-start gap-5">
 
-                        <div>
-
+                        <div class="min-w-0">
                             <p class="text-sm font-medium
                                       text-neutral-500 dark:text-neutral-400">
                                 Net Store Balance
                             </p>
 
+                            <p class="mt-2 max-w-sm
+                                      text-sm leading-6
+                                      text-neutral-600 dark:text-neutral-400">
+                                What the shop keeps after paying for shoes and shop costs.
+                                @if($netState === 'negative')
+                                    Negative just means cash is tied up in unsold stock — not that sales lost money.
+                                @endif
+                            </p>
+                        </div>
+
+                        <div class="text-right">
+                            <x-status-badge kind="balance" :dot="true"
+                                            :value="$netState"
+                                            class="shrink-0" />
+
                             <div class="mt-3
-                                        text-3xl sm:text-5xl
-                                        font-bold tracking-tight
-                                        font-mono tabular-nums whitespace-nowrap
-                                        {{ $netPositive
-                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                            : 'text-amber-600 dark:text-amber-400' }}">
+                                        text-3xl sm:text-4xl xl:text-5xl
+                                        font-semibold tracking-tight
+                                        tabular-nums whitespace-nowrap
+                                        {{ $netColor }}">
 
                                 {{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}
 
                             </div>
-
                         </div>
-
-
-                        <x-status-badge kind="balance" :dot="true"
-                                        :value="$netPositive ? 'positive' : 'negative'"
-                                        class="self-start" />
 
                     </div>
 
+                </div>
 
-                    <p class="mt-4 max-w-2xl
-                              text-sm leading-6
-                              text-neutral-600 dark:text-neutral-400">
+                {{-- Decorative footer: purely visual, never carries data --}}
+                <div class="relative flex-1 min-h-[56px] sm:min-h-[84px]
+                            border-t overflow-hidden {{ $heroPanelClass }}"
+                     aria-hidden="true">
 
-                        What the shop keeps after paying for shoes and
-                        shop costs.
+                    <div class="absolute inset-0 {{ $heroMotifClass }}
+                                bg-[radial-gradient(circle,currentColor_1.25px,transparent_1.25px)]
+                                [background-size:18px_18px]"></div>
 
-                        @if(! $netPositive)
-                            Negative just means cash is tied up in unsold
-                            stock — not that sales lost money.
-                        @endif
-
-                    </p>
+                    <svg class="absolute right-0 -bottom-6 h-[110px] w-auto
+                                sm:-right-4 sm:-bottom-8 sm:h-[140%]
+                                {{ $heroMotifClass }}"
+                         viewBox="0 0 220 220" fill="none" aria-hidden="true" focusable="false">
+                        <circle cx="110" cy="110" r="82" stroke="currentColor" stroke-width="2"/>
+                        <circle cx="110" cy="110" r="64" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 6"/>
+                        <text x="110" y="110" text-anchor="middle" dominant-baseline="central"
+                              font-size="74" font-weight="700" fill="currentColor"
+                              font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">₱</text>
+                    </svg>
 
                 </div>
 
@@ -222,7 +368,7 @@
                         </h3>
 
                         <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                            From collected sales to the current balance.
+                            From collected sales to the net balance for the selected period.
                         </p>
                     </div>
 
@@ -246,7 +392,7 @@
                                 Cost of shoes sold
                             </span>
 
-                            <span class="font-mono text-sm
+                            <span class="font-mono tabular-nums text-sm
                                          text-neutral-500 dark:text-neutral-400">
                                 −₱{{ number_format($metrics['total_cogs'], 2) }}
                             </span>
@@ -275,7 +421,7 @@
                                 Shop expenses
                             </span>
 
-                            <span class="font-mono text-sm
+                            <span class="font-mono tabular-nums text-sm
                                          text-neutral-500 dark:text-neutral-400">
                                 −₱{{ number_format($metrics['total_expenses'], 2) }}
                             </span>
@@ -291,10 +437,7 @@
                                 Net balance
                             </span>
 
-                            <span class="font-mono text-base font-bold
-                                         {{ $netPositive
-                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                            : 'text-amber-600 dark:text-amber-400' }}">
+                            <span class="font-mono text-base font-bold tabular-nums {{ $netColor }}">
 
                                 {{ $net < 0 ? '−' : '' }}₱{{ number_format(abs($net), 2) }}
 
@@ -318,12 +461,16 @@
     ============================================================= --}}
     <section aria-labelledby="operational-snapshot" data-tour="kpis">
 
-        <div class="mb-3">
+        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 
             <h2 id="operational-snapshot"
                 class="text-base font-semibold text-neutral-900 dark:text-white">
                 Operational snapshot
             </h2>
+
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">
+                Cash and GCash follow the selected period; reservations and stock are as of today.
+            </p>
 
         </div>
 
@@ -359,13 +506,13 @@
 
                     </div>
 
-                    <p class="mt-3 text-xl font-bold font-mono
+                    <p class="mt-3 text-xl font-bold font-mono tabular-nums text-right
                               text-neutral-950 dark:text-white">
                         <x-money :value="$metrics['cash_total']" />
                     </p>
 
                     <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-500">
-                        Physical cash collected
+                        {{ $range->isAll() ? 'Physical cash collected' : 'Physical cash collected in period' }}
                     </p>
 
                 </div>
@@ -394,13 +541,13 @@
 
                     </div>
 
-                    <p class="mt-3 text-xl font-bold font-mono
+                    <p class="mt-3 text-xl font-bold font-mono tabular-nums text-right
                               text-neutral-950 dark:text-white">
                         <x-money :value="$metrics['gcash_total']" />
                     </p>
 
                     <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-500">
-                        Verified digital payments
+                        {{ $range->isAll() ? 'Verified digital payments' : 'Verified digital payments in period' }}
                     </p>
 
                 </div>
@@ -432,7 +579,7 @@
 
                     </div>
 
-                    <p class="mt-3 text-xl font-bold font-mono
+                    <p class="mt-3 text-xl font-bold font-mono tabular-nums text-right
                               text-neutral-950 dark:text-white">
 
                         {{ $metrics['reserved_inventory'] }}
@@ -445,7 +592,7 @@
                     </p>
 
                     <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-500">
-                        Awaiting payment
+                        Awaiting payment · as of today
                     </p>
 
                 </a>
@@ -477,7 +624,7 @@
 
                     </div>
 
-                    <p class="mt-3 text-xl font-bold font-mono
+                    <p class="mt-3 text-xl font-bold font-mono tabular-nums text-right
                               text-neutral-950 dark:text-white">
 
                         {{ $metrics['available_inventory'] }}
@@ -490,7 +637,7 @@
                     </p>
 
                     <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-500">
-                        Ready to sell
+                        Ready to sell · as of today
                     </p>
 
                 </a>
@@ -524,7 +671,7 @@
                 </h2>
 
                 <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                    Top 5 batches by profit — the full list lives under Batches.
+                    Top 5 batches by profit — lifetime figures, not affected by the date filter. The full list lives under Batches.
                 </p>
 
             </div>
@@ -563,7 +710,7 @@
                 <span class="font-semibold uppercase tracking-wider text-neutral-500">All batches</span>
             <span class="flex items-center gap-4">
                 <span class="text-neutral-500">Sales <strong class="font-mono text-neutral-900 dark:text-white"><x-money :value="$totalSales" /></strong></span>
-                <span class="text-neutral-500">Profit <strong class="font-mono text-emerald-600 dark:text-emerald-400">+₱{{ number_format($totalProfit, 2) }}</strong></span>
+                <span class="text-neutral-500">Profit <strong class="font-mono"><x-signed-money :value="$totalProfit" class="{{ $totalProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}" /></strong></span>
             </span>
         </div>
 
@@ -576,7 +723,9 @@
                         <a href="{{ route('batches.show', $batch['batch_id']) }}" class="font-mono font-bold text-[#0071E3] dark:text-[#0A84FF] hover:underline">{{ $batch['batch_code'] }}</a>
                         <div class="mt-0.5 text-[11px] text-neutral-500">{{ $batch['date_acquired'] }} · {{ $batch['total_sacks'] }} sack(s)</div>
                     </div>
-                    <div class="text-right shrink-0 font-mono font-bold text-emerald-600 dark:text-emerald-400">+₱{{ number_format($batch['order_profit_sum'], 2) }}</div>
+                    <div class="text-right shrink-0">
+                        <x-signed-money :value="$batch['order_profit_sum']" class="font-mono font-bold {{ $batch['order_profit_sum'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}" />
+                    </div>
                 </div>
                 <x-cell :value="$batch['supplier_name']" class="text-sm text-neutral-700 dark:text-neutral-300" />
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -610,7 +759,7 @@
                             Supplier
                         </th>
 
-                        <th class="px-5 py-3.5 text-center
+                        <th class="px-5 py-3.5 text-right
                                    text-xs font-semibold
                                    text-neutral-500 dark:text-neutral-400">
                             Pairs
@@ -683,7 +832,7 @@
 
 
                         {{-- Pairs --}}
-                        <td class="px-5 py-4 text-center">
+                        <td class="px-5 py-4 text-right">
 
                             <div class="inline-flex items-center gap-2
                                         text-xs font-mono whitespace-nowrap">
@@ -735,12 +884,8 @@
                         {{-- Profit --}}
                         <td class="px-5 py-4 text-right">
 
-                            <span class="font-mono text-base font-bold
-                                         text-emerald-600 dark:text-emerald-400">
-
-                                +₱{{ number_format($batch['order_profit_sum'], 2) }}
-
-                            </span>
+                            <x-signed-money :value="$batch['order_profit_sum']"
+                                            class="font-mono text-base font-bold {{ $batch['order_profit_sum'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}" />
 
                         </td>
 
@@ -769,10 +914,9 @@
                             <x-money :value="$totalSales" />
                         </td>
 
-                        <td class="px-5 py-4 text-right
-                                   font-mono text-base font-bold
-                                   text-emerald-600 dark:text-emerald-400">
-                            +₱{{ number_format($totalProfit, 2) }}
+                        <td class="px-5 py-4 text-right">
+                            <x-signed-money :value="$totalProfit"
+                                            class="font-mono text-base font-bold {{ $totalProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }}" />
                         </td>
 
                     </tr>
@@ -810,7 +954,7 @@
                     </h2>
 
                     <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                        Latest completed transactions.
+                        {{ $range->isAll() ? 'Latest completed transactions.' : 'Latest completed transactions in the selected period.' }}
                     </p>
 
                 </div>
@@ -975,7 +1119,7 @@
                 </span>
                 <div>
                     <h2 class="text-base font-semibold text-neutral-900 dark:text-white">Needs attention</h2>
-                    <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Pending work across deliveries, reservations, and stock.</p>
+                    <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Pending work across deliveries, reservations, and stock — as of today, not affected by the date filter.</p>
                 </div>
             </div>
 
@@ -1061,21 +1205,27 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                         <h3 class="text-xs font-semibold uppercase tracking-wider text-neutral-500">Stock pipeline</h3>
                     </div>
-                    <div class="grid grid-cols-3 gap-2 text-center">
-                        <a href="{{ route('items.index', ['triage' => 'washing']) }}" class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C1C1E] p-3 hover:shadow-sm hover:-translate-y-0.5 transition-all">
-                            <span class="mx-auto mb-1 block w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-                            <div class="font-mono text-xl font-bold text-sky-600 dark:text-sky-400">{{ $washingCount }}</div>
-                            <div class="text-[11px] text-neutral-500 mt-0.5">Washing</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a href="{{ route('items.index', ['triage' => 'washing']) }}" class="block rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C1C1E] p-3 hover:shadow-sm hover:-translate-y-0.5 transition-all">
+                            <div class="flex items-center gap-1.5 text-[11px] text-neutral-500">
+                                <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-sky-400"></span>
+                                Washing
+                            </div>
+                            <div class="mt-1 text-right font-mono text-xl font-bold tabular-nums text-sky-600 dark:text-sky-400">{{ $washingCount }}</div>
                         </a>
-                        <a href="{{ route('items.index', ['triage' => 'under_repair']) }}" class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C1C1E] p-3 hover:shadow-sm hover:-translate-y-0.5 transition-all">
-                            <span class="mx-auto mb-1 block w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-                            <div class="font-mono text-xl font-bold text-rose-600 dark:text-rose-400">{{ $repairCount }}</div>
-                            <div class="text-[11px] text-neutral-500 mt-0.5">Under repair</div>
+                        <a href="{{ route('items.index', ['triage' => 'under_repair']) }}" class="block rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C1C1E] p-3 hover:shadow-sm hover:-translate-y-0.5 transition-all">
+                            <div class="flex items-center gap-1.5 text-[11px] text-neutral-500">
+                                <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-rose-400"></span>
+                                Under repair
+                            </div>
+                            <div class="mt-1 text-right font-mono text-xl font-bold tabular-nums text-rose-600 dark:text-rose-400">{{ $repairCount }}</div>
                         </a>
-                        <a href="{{ route('items.index', ['triage' => 'available']) }}" class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C1C1E] p-3 hover:shadow-sm hover:-translate-y-0.5 transition-all">
-                            <span class="mx-auto mb-1 block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                            <div class="font-mono text-xl font-bold text-emerald-600 dark:text-emerald-400">{{ $readyStock }}</div>
-                            <div class="text-[11px] text-neutral-500 mt-0.5">Ready</div>
+                        <a href="{{ route('items.index', ['triage' => 'available']) }}" class="block rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1C1C1E] p-3 hover:shadow-sm hover:-translate-y-0.5 transition-all">
+                            <div class="flex items-center gap-1.5 text-[11px] text-neutral-500">
+                                <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+                                Ready
+                            </div>
+                            <div class="mt-1 text-right font-mono text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{ $readyStock }}</div>
                         </a>
                     </div>
                 </div>

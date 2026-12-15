@@ -57,11 +57,11 @@
                 <div class="grid grid-cols-2 gap-2.5">
                     <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-800/40 p-3">
                         <div class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Bale Outlay</div>
-                        <div class="mt-1 font-mono text-lg font-bold text-neutral-900 dark:text-white">₱{{ number_format($batch->total_cost, 2) }}</div>
+                        <div class="mt-1 text-right font-mono text-lg font-bold tabular-nums text-neutral-900 dark:text-white">₱{{ number_format($batch->total_cost, 2) }}</div>
                     </div>
                     <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3">
                         <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Base Unit Cost</div>
-                        <div class="mt-1 font-mono text-lg font-bold text-emerald-700 dark:text-emerald-300">₱{{ number_format($batch->average_item_cost, 2) }}</div>
+                        <div class="mt-1 text-right font-mono text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">₱{{ number_format($batch->average_item_cost, 2) }}</div>
                     </div>
                 </div>
 
@@ -114,10 +114,10 @@
                     <tr class="bg-neutral-50/60 dark:bg-neutral-800/30">
                         <x-sort-th-server column="batch_code" label="Batch" />
                         <th class="py-3 px-4 font-semibold">Supplier</th>
-                        <x-sort-th-server column="total_sacks" label="Sacks" align="center" />
+                        <x-sort-th-server column="total_sacks" label="Sacks" align="right" />
                         <x-sort-th-server column="total_cost" label="Bale Outlay" align="right" />
                         <th class="py-3 px-4 text-right font-semibold">Base Unit Cost</th>
-                        <th class="py-3 px-4 text-center font-semibold">Stock (A / R / S)</th>
+                        <th class="py-3 px-4 text-right font-semibold">Stock (A / R / S)</th>
                         <th class="py-3 px-4 text-right font-semibold">Action</th>
                     </tr>
                 </thead>
@@ -129,11 +129,11 @@
                             <span class="font-mono text-xs text-neutral-500">{{ $batch->date_acquired->format('M d, Y') }}</span>
                         </td>
                         <td class="py-3.5 px-4"><x-cell :value="$batch->supplier->name" class="font-semibold text-neutral-800 dark:text-neutral-200" /></td>
-                        <td class="py-3.5 px-4 text-center font-mono text-neutral-600 dark:text-neutral-300">{{ $batch->items->count() }} / {{ $batch->total_pairs }}</td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums text-neutral-600 dark:text-neutral-300">{{ $batch->items->count() }} / {{ $batch->total_pairs }}</td>
                         <td class="py-3.5 px-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">₱{{ number_format($batch->total_cost, 2) }}</td>
                         <td class="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">₱{{ number_format($batch->average_item_cost, 2) }}</td>
                         <td class="py-3.5 px-4">
-                            <div class="flex items-center justify-center gap-1.5">
+                            <div class="flex items-center justify-end gap-1.5">
                                 <span class="badge badge-available">{{ $batch->available_count }}</span>
                                 <span class="badge badge-reserved">{{ $batch->reserved_count }}</span>
                                 <span class="badge badge-sold">{{ $batch->sold_count }}</span>

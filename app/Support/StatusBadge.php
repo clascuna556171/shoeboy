@@ -50,6 +50,7 @@ class StatusBadge
         'balance' => [
             'positive' => ['badge-fulfilled', 'Positive balance'],
             'negative' => ['badge-pending', 'Recovering costs'],
+            'neutral' => ['badge-neutral', 'Break-even'],
         ],
     ];
 

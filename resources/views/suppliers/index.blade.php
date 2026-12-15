@@ -95,7 +95,7 @@
                     <tr class="bg-neutral-50/60 dark:bg-neutral-800/30">
                         <x-sort-th-server column="name" label="Supplier" />
                         <x-sort-th-server column="contact_number" label="Contact Number" />
-                        <x-sort-th-server column="batches_count" label="Batches" align="center" />
+                        <x-sort-th-server column="batches_count" label="Batches" align="right" />
                         <th class="py-3 px-4 font-semibold">Notes</th>
                         <th class="py-3 px-4 font-semibold text-right">Actions</th>
                     </tr>
@@ -110,7 +110,7 @@
                             </div>
                         </td>
                         <td class="py-3.5 px-4 font-mono text-neutral-600 dark:text-neutral-300">{{ $sup->contact_number ?? '—' }}</td>
-                        <td class="py-3.5 px-4 text-center"><span class="badge badge-neutral">{{ $sup->batches_count }}</span></td>
+                        <td class="py-3.5 px-4 text-right"><span class="badge badge-neutral tabular-nums">{{ $sup->batches_count }}</span></td>
                         <td class="py-3.5 px-4"><span class="block max-w-[260px] truncate text-neutral-500 dark:text-neutral-400">{{ $sup->notes ?? '—' }}</span></td>
                         <td class="py-3.5 px-4 text-right">
                             <div class="inline-flex items-center gap-1.5">

@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Supplier;
 use App\Services\OrderService;
 use App\Services\ReportingService;
+use App\Support\DateRange;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -29,7 +30,7 @@ class DashboardController extends Controller
         $user = $request->user();
 
         if ($user->isOwner()) {
-            return $this->ownerDashboard();
+            return $this->ownerDashboard($request);
         }
 
         return $this->staffDashboard($request);
@@ -43,13 +44,18 @@ class DashboardController extends Controller
         return $this->staffDashboard($request);
     }
 
-    protected function ownerDashboard(): View
+    protected function ownerDashboard(Request $request): View
     {
-        $metrics = $this->reportingService->getOverallFinancialMetrics();
+        $range = DateRange::fromRequest($request);
+
+        $metrics = $this->reportingService->getOverallFinancialMetrics($range->start, $range->end);
         $batchSummaries = $this->reportingService->getBatchProfitSummary();
         $recentAuditLogs = AuditLog::with('user')->latest()->take(25)->get();
-        $recentTransactions = Order::with(['items.batch', 'customer', 'staff', 'payment'])
-            ->whereIn('status', ['paid', 'fulfilled'])
+        $recentTransactions = $range->applyTo(
+            Order::with(['items.batch', 'customer', 'staff', 'payment'])
+                ->whereIn('status', ['paid', 'fulfilled']),
+            'date_awarded'
+        )
             ->latest('date_awarded')
             ->take(8)
             ->get();
@@ -81,6 +87,7 @@ class DashboardController extends Controller
         $readyStock = Item::where('status', 'available')->where('triage_status', Item::TRIAGE_READY)->count();
 
         return view('dashboard.owner', compact(
+            'range',
             'metrics',
             'batchSummaries',
             'recentAuditLogs',

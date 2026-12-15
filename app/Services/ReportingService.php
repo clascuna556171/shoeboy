@@ -8,6 +8,7 @@ use App\Models\Item;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Support\XlsxWriter;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 class ReportingService
@@ -286,10 +287,19 @@ class ReportingService
         ];
     }
 
-    // Kinatibuk-ang financial status (Sales, COGS, Gasto, Net)
-    public function getOverallFinancialMetrics(): array
+    // Kinatibuk-ang financial status (Sales, COGS, Gasto, Net).
+    // Optional bounds scope sales by date_awarded, expenses by date, and
+    // cash/GCash collections by date_paid. Inventory counts stay current.
+    public function getOverallFinancialMetrics(?CarbonInterface $start = null, ?CarbonInterface $end = null): array
     {
-        $paidOrders = Order::with('items.batch')->whereIn('status', ['paid', 'fulfilled'])->get();
+        $ordersQuery = Order::with('items.batch')->whereIn('status', ['paid', 'fulfilled']);
+        if ($start) {
+            $ordersQuery->where('date_awarded', '>=', $start);
+        }
+        if ($end) {
+            $ordersQuery->where('date_awarded', '<=', $end);
+        }
+        $paidOrders = $ordersQuery->get();
 
         $totalRevenue = 0.0;
         $totalCogs = 0.0;
@@ -304,11 +314,29 @@ class ReportingService
         }
 
         $grossProfit = $totalRevenue - $totalCogs;
-        $totalExpenses = (float) Expense::sum('amount');
+
+        $expensesQuery = Expense::query();
+        if ($start) {
+            $expensesQuery->whereDate('date', '>=', $start->toDateString());
+        }
+        if ($end) {
+            $expensesQuery->whereDate('date', '<=', $end->toDateString());
+        }
+        $totalExpenses = (float) $expensesQuery->sum('amount');
         $netOperatingBalance = $grossProfit - $totalExpenses;
 
-        $cashTotal = (float) Payment::where('method', 'cash')->sum('amount');
-        $gcashTotal = (float) Payment::where('method', 'gcash')->sum('amount');
+        $cashQuery = Payment::where('method', 'cash');
+        $gcashQuery = Payment::where('method', 'gcash');
+        if ($start) {
+            $cashQuery->where('date_paid', '>=', $start);
+            $gcashQuery->where('date_paid', '>=', $start);
+        }
+        if ($end) {
+            $cashQuery->where('date_paid', '<=', $end);
+            $gcashQuery->where('date_paid', '<=', $end);
+        }
+        $cashTotal = (float) $cashQuery->sum('amount');
+        $gcashTotal = (float) $gcashQuery->sum('amount');
 
         return [
             'total_sales' => round($totalRevenue, 2),
